@@ -266,10 +266,10 @@ char g_nextGametype[32];
 int g_nextState = 0;
 int g_nextFrames = 0;
 
-// Delays in UI frames (about 60 per second). Generous on purpose for testing:
-// after the match the "Summary" window is open in the lobby.
-const int NEXTMATCH_WAIT_LOBBY = 300;  // ~5 s in the lobby before the first step
-const int NEXTMATCH_WAIT_STEP = 180;   // ~3 s between the steps
+// Delays in UI frames (about 60 per second). After the match the "Summary"
+// window is open in the lobby; it stays visible for about 2 seconds.
+const int NEXTMATCH_WAIT_LOBBY = 120;  // ~2 s in the lobby before the first step
+const int NEXTMATCH_WAIT_STEP = 15;    // ~0.25 s between the steps
 
 void NextMatch_f()
 {
