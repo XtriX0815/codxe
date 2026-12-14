@@ -2,6 +2,7 @@
 #include "branding.h"
 #include "gsc.h"
 #include "mods.h"
+#include "summary.h"
 
 void DrawBranding(int localClientNum)
 {
@@ -27,8 +28,12 @@ Detour UI_DrawBuildNumber_Detour;
 
 void UI_DrawBuildNumber_Hook(iw5::mp::LocalClientNum_t localClientNum)
 {
-    UI_DrawBuildNumber_Detour.GetOriginal<iw5::mp::UI_DrawBuildNumber_t>()(localClientNum);
-    DrawBranding(localClientNum);
+    // Summary window after a match: no version number and no branding, only the summary on black
+    if (!iw5::mp::SummaryScreen_IsOpen(localClientNum))
+    {
+        UI_DrawBuildNumber_Detour.GetOriginal<iw5::mp::UI_DrawBuildNumber_t>()(localClientNum);
+        DrawBranding(localClientNum);
+    }
 
     // Runs every UI frame, also in the System Link lobby
     if (localClientNum == iw5::mp::LOCAL_CLIENT_0)

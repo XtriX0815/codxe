@@ -22,6 +22,29 @@ void CloseAllScriptFiles()
     script_files::CloseAll();
 }
 
+// Log/file safety (XtriX): files written by scripts are limited in size and written out regularly
+const long SCRIPT_FILE_MAX_BYTES = 1024 * 1024; // 1 MB per file, further lines are ignored
+const DWORD SCRIPT_FILE_FLUSH_MS = 5000;        // write the buffer to disk at least every 5 s
+const size_t SCRIPT_FILE_MAX_LINE = 1024;       // longer lines are cut
+long g_scriptFileBytes[script_files::MAX_HANDLES];
+DWORD g_scriptFileLastFlush[script_files::MAX_HANDLES];
+
+// Only plain names or sub folders inside the mod folder: no drive, no absolute path, no ".."
+bool IsSafeScriptFileName(const char *name)
+{
+    if (!name || !*name || *name == '/' || *name == '\\')
+        return false;
+    if (strchr(name, ':') || strstr(name, ".."))
+        return false;
+    for (const char *c = name; *c; ++c)
+    {
+        const unsigned char ch = static_cast<unsigned char>(*c);
+        if (ch < ' ' || ch == '*' || ch == '?' || ch == '"' || ch == '<' || ch == '>' || ch == '|')
+            return false;
+    }
+    return true;
+}
+
 void GScr_OpenFile()
 {
     if (Scr_GetNumParam() != 2)
@@ -47,7 +70,20 @@ void GScr_OpenFile()
     }
 
     const char *filename = Scr_GetString(0);
+    if (!IsSafeScriptFileName(filename))
+    {
+        DbgPrint("[codxe][IW5][GSC] openfile rejected file name '%s'\n", filename ? filename : "");
+        Scr_AddInt(script_files::OPEN_FAILED);
+        return;
+    }
+
     const std::string path = Config::ResolveModPath(filename);
+    if (path.empty())
+    {
+        DbgPrint("[codxe][IW5][GSC] openfile needs an active mod\n");
+        Scr_AddInt(script_files::OPEN_FAILED);
+        return;
+    }
     if (file_mode[0] == 'w' || file_mode[0] == 'a')
         filesystem::CreateParentDirectories(path.c_str());
 
@@ -56,6 +92,21 @@ void GScr_OpenFile()
     {
         DbgPrint("[codxe][IW5][GSC] openfile exhausted its file handles\n");
         handle = script_files::OPEN_FAILED;
+    }
+
+    FILE *file = script_files::Get(handle);
+    if (file)
+    {
+        long size = 0;
+        if (file_mode[0] != 'r')
+        {
+            // Bigger buffer: lines are collected in memory and written in blocks
+            setvbuf(file, nullptr, _IOFBF, 16 * 1024);
+            if (file_mode[0] == 'a' && fseek(file, 0, SEEK_END) == 0)
+                size = ftell(file);
+        }
+        g_scriptFileBytes[handle - 1] = size > 0 ? size : 0;
+        g_scriptFileLastFlush[handle - 1] = GetTickCount();
     }
 
     Scr_AddInt(handle);
@@ -139,7 +190,33 @@ void GScr_WriteLine()
     }
 
     const char *contents = Scr_GetString(1);
-    Scr_AddInt(fprintf(file, "%s\n", contents) >= 0);
+    if (!contents)
+        contents = "";
+    size_t length = strlen(contents);
+    if (length > SCRIPT_FILE_MAX_LINE)
+        length = SCRIPT_FILE_MAX_LINE;
+
+    // Size limit reached: ignore further lines
+    long &bytes = g_scriptFileBytes[handle - 1];
+    if (bytes + static_cast<long>(length) + 1 > SCRIPT_FILE_MAX_BYTES)
+    {
+        Scr_AddInt(0);
+        return;
+    }
+
+    const bool ok = fwrite(contents, 1, length, file) == length && fputc('\n', file) != EOF;
+    if (ok)
+        bytes += static_cast<long>(length) + 1;
+
+    // Write out regularly so little is lost if the match ends unexpectedly
+    const DWORD now = GetTickCount();
+    if (now - g_scriptFileLastFlush[handle - 1] >= SCRIPT_FILE_FLUSH_MS)
+    {
+        fflush(file);
+        g_scriptFileLastFlush[handle - 1] = now;
+    }
+
+    Scr_AddInt(ok ? 1 : 0);
 }
 } // namespace
 
@@ -265,10 +342,13 @@ char g_nextGametype[32];
 // 0 = nothing, 1 = waiting for lobby, 2..7 = steps in the lobby (see NextMatch_Frame)
 int g_nextState = 0;
 int g_nextFrames = 0;
+// Set when the start was queued; stays set until the new match runs (summary stays clean meanwhile)
+bool g_nextStarting = false;
 
 // Delays in UI frames (about 60 per second). After the match the "Summary"
-// window is open in the lobby; it stays visible for about 2 seconds.
-const int NEXTMATCH_WAIT_LOBBY = 120;  // ~2 s in the lobby before the first step
+// window is open in the lobby; it stays visible for about 5 seconds
+// (lobby hidden behind it, see summary.cpp).
+const int NEXTMATCH_WAIT_LOBBY = 300;  // ~5 s in the lobby (summary window open) before the first step
 const int NEXTMATCH_WAIT_STEP = 15;    // ~0.25 s between the steps
 
 void NextMatch_f()
@@ -286,6 +366,11 @@ void NextMatch_f()
     g_nextState = 1;
     g_nextFrames = 0;
     DbgPrint("[codxe][IW5] nextmatch: %s %s\n", g_nextMap, g_nextGametype);
+}
+
+bool NextMatch_IsPending()
+{
+    return g_nextState != 0 || g_nextStarting;
 }
 
 const char *NextMatch_Status()
@@ -372,6 +457,7 @@ void NextMatch_Frame()
         if (g_nextFrames >= 10)
         {
             g_nextState = 0;
+            g_nextStarting = true;
             Dvar_SetStringByName("ui_mapname", g_nextMap);
             Dvar_SetStringByName("ui_gametype", g_nextGametype);
             Dvar_SetStringByName("g_gametype", g_nextGametype);
@@ -390,6 +476,8 @@ unsigned int Scr_GetFunction_Hook(const char **pName, int *type)
 
     if (!pName)
     {
+        // A new level is starting: the started next match has arrived
+        g_nextStarting = false;
         CloseAllScriptFiles();
         ResetBotState();
         // Retail registers addtestclient (0xEE), but its implementation is empty.

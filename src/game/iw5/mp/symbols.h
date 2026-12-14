@@ -144,6 +144,21 @@ static auto Script_Open = reinterpret_cast<Script_Open_t>(0x8230F700);
 // Reads the next token of a menu script and moves *p past it; returns 0 at the end
 static auto String_Parse = reinterpret_cast<int (*)(const char **p, char *out, int len)>(0x822FEBA8);
 
+// Draws one open menu: (UiContext *dc, menuDef_t *menu), returns true if it was drawn.
+// Called by Menu_PaintAll (0x82311760) for the open menus from the topmost full screen menu upwards.
+typedef bool (*Menu_Paint_t)(void *dc, void *menu);
+static auto Menu_Paint = reinterpret_cast<Menu_Paint_t>(0x8230F138);
+// Key press for the top menu: (UiContext *dc, menuDef_t *menu, int key, int down). Runs onKey / onESC.
+// Keys seen in the menus: 1 = A, 2 = B, 27 = ESC; the summary pages switch with 6/19/23/31.
+typedef void (*Menu_HandleKey_t)(void *dc, void *menu, int key, int down);
+static auto Menu_HandleKey = reinterpret_cast<Menu_HandleKey_t>(0x82310AF0);
+// UiContext layout (TU24): menuStack[16] at +0xA38, openMenuCount at +0xA78; menuDef_t: name at +4
+const unsigned int UI_CONTEXT_MENU_STACK = 0xA38;
+const unsigned int UI_CONTEXT_OPEN_MENU_COUNT = 0xA78;
+// uiInfoArray: one UiContext per local client
+const uintptr_t UI_INFO_ARRAY = 0x836E5AF8;
+const unsigned int UI_CONTEXT_SIZE = 0x22A4;
+
 // Localized text (asset type ASSET_TYPE_LOCALIZE_ENTRY), e.g. "MENU_STORE_CAPS" -> "Store"
 struct LocalizeEntry
 {

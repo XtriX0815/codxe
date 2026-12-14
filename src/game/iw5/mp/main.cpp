@@ -8,6 +8,8 @@
 #include "bots.h"
 #include "events.h"
 #include "mods.h"
+#include "summary.h"
+#include "common/script_files.h"
 
 namespace iw5
 {
@@ -179,6 +181,8 @@ ScriptFile *LoadGSCBin(const char *path, const char *name)
 
 void IW5_MP_Plugin::OnVMShutdown(bool freeScripts)
 {
+    // End of the match: write and close files the scripts left open (e.g. logs)
+    script_files::CloseAll();
     ResetLoadedScripts(freeScripts);
 }
 
@@ -228,6 +232,7 @@ IW5_MP_Plugin::IW5_MP_Plugin()
     RegisterModule(new GSC());
     RegisterModule(new Bots());
     RegisterModule(new ModSwitcher());
+    RegisterModule(new SummaryScreen());
 
     DB_FindXAssetHeader_Detour = Detour(DB_FindXAssetHeader, DB_FindXAssetHeader_Hook);
     DB_FindXAssetHeader_Detour.Install();
