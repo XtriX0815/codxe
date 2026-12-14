@@ -93,6 +93,50 @@ static auto SV_ClientThink = reinterpret_cast<void (*)(client_t *cl, usercmd_s *
 static auto SV_CalcPings = reinterpret_cast<void (*)()>(0x822CE380);
 static auto G_SelectWeapon = reinterpret_cast<G_SelectWeapon_t>(0x82272800);
 
+// Console commands (addresses taken from the developer's r437-dirty build)
+struct cmd_function_s
+{
+    cmd_function_s *next;
+    const char *name;
+    void (*function)();
+    unsigned int pad[2]; // safety padding, real struct is at most 12 bytes
+};
+static auto Cmd_AddCommandInternal =
+    reinterpret_cast<void (*)(const char *cmdName, void (*function)(), cmd_function_s *allocedCmd)>(0x82288AC0);
+static auto Cmd_AddServerCommandInternal =
+    reinterpret_cast<void (*)(const char *cmdName, void (*function)(), cmd_function_s *allocedCmd)>(0x822881D0);
+static auto Cbuf_AddServerText_f = reinterpret_cast<void (*)()>(0x822881C8);
+static auto SV_Cmd_Argv = reinterpret_cast<const char *(*)(int arg)>(0x82287DC8);
+// Starts the given map on the server: called as (0, mapName, 0)
+static auto SV_SpawnServer = reinterpret_cast<void (*)(int unk0, const char *mapName, int unk1)>(0x822C4E20);
+
+// Dvars
+static auto Dvar_SetStringByName = reinterpret_cast<void (*)(const char *dvarName, const char *value)>(0x823303E8);
+
+// Private match rules (recipe). While they are in use, the lobby takes the game type from
+// them; when they are off, it takes ui_gametype. Same function as the menu script
+// "setUsingMatchRulesData", but without the menu argument parser.
+// Do NOT call the menu script handlers (e.g. setMatchRulesData 0x8230C3F0) from outside a
+// menu: on bad arguments they call Com_Error, which freezes the console during drawing.
+static auto MatchRules_SetUsing = reinterpret_cast<void (*)(bool useMatchRules)>(0x824967A0);
+
+struct MatchRulesState
+{
+    int initialized;
+    int usingMatchRules; // 1 = private match rules (recipe) in use
+    char *buffer;        // 3072 bytes, DDL "mp/recipes.def"
+};
+static auto MatchRules_Get = reinterpret_cast<MatchRulesState *(*)()>(0x82496418);
+// Copies the default rules of the game type into the buffer (also sets its "gametype"). Returns 0 if unknown.
+static auto MatchRules_LoadDefaults = reinterpret_cast<int (*)(char *buffer, const char *gametype)>(0x82498E10);
+// Applies the buffer: sets ui_gametype and g_gametype from it and sends it to the other consoles
+static auto MatchRules_Commit = reinterpret_cast<void (*)(char *buffer)>(0x82499B68);
+
+// Runs a function later from the command buffer (safe place, not during drawing)
+static auto Cbuf_AddCall = reinterpret_cast<void (*)(int localClientNum, void (*function)(int localClientNum))>(0x82288080);
+// What the menu script "StartServer" (System Link "START GAME") queues: starts ui_mapname
+static auto UI_StartServer_Callback = reinterpret_cast<void (*)(int localClientNum)>(0x822EE0C8);
+
 static auto SV_DropClient = reinterpret_cast<SV_DropClient_t>(0x822C66A8);
 
 } // namespace mp

@@ -10,11 +10,11 @@ inline const char *GetBrandingString(const char *activeMod = Config::GetActiveMo
 
     if (activeMod[0] == '\0')
     {
-        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s", GIT_VERSION);
+        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s ^3XtriX^7", GIT_VERSION);
     }
     else
     {
-        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s\nMod: %s", GIT_VERSION, activeMod);
+        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s ^3XtriX^7\nMod: %s", GIT_VERSION, activeMod);
     }
 
     return brandingBuffer;

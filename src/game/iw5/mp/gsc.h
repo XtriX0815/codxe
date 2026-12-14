@@ -11,5 +11,10 @@ class GSC : public Module
   public:
     GSC();
 };
+
+// Next match over the lobby (command "nextmatch <map> <gametype>"), called every UI frame
+void NextMatch_Frame();
+// Status text for the screen while a next match is pending, otherwise nullptr
+const char *NextMatch_Status();
 } // namespace mp
 } // namespace iw5

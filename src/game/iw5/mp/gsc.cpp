@@ -238,6 +238,149 @@ void DisableBrushCollisionAtOrigin(scr_entref_t entref)
     CG_GameMessage(LOCAL_CLIENT_0, brush_indices_str.c_str());
 }
 
+cmd_function_s SV_Map_f_VAR;
+cmd_function_s SV_Map_f_VAR_SERVER;
+
+// Server side of the 'map' console command: map <mapname>
+// The game type is set beforehand, e.g. exec("set g_gametype dom").
+void SV_Map_f()
+{
+    const char *mapName = SV_Cmd_Argv(1);
+    if (mapName && mapName[0])
+        SV_SpawnServer(0, mapName, 0);
+}
+
+// ---------------------------------------------------------------------------
+// nextmatch <map> <gametype>
+// Remembers map and game type. After the level has ended and the host is back
+// in the System Link lobby, map and game type are applied like in the lobby
+// menu and the match is started like "START GAME" in the System Link menu.
+// This way every console in the party loads the new map the normal way.
+// ---------------------------------------------------------------------------
+cmd_function_s NextMatch_f_VAR;
+cmd_function_s NextMatch_f_VAR_SERVER;
+
+char g_nextMap[64];
+char g_nextGametype[32];
+// 0 = nothing, 1 = waiting for lobby, 2..7 = steps in the lobby (see NextMatch_Frame)
+int g_nextState = 0;
+int g_nextFrames = 0;
+
+// Delays in UI frames (about 60 per second). Generous on purpose for testing:
+// after the match the "Summary" window is open in the lobby.
+const int NEXTMATCH_WAIT_LOBBY = 300;  // ~5 s in the lobby before the first step
+const int NEXTMATCH_WAIT_STEP = 180;   // ~3 s between the steps
+
+void NextMatch_f()
+{
+    const char *mapName = SV_Cmd_Argv(1);
+    const char *gametype = SV_Cmd_Argv(2);
+    if (!mapName || !mapName[0] || !gametype || !gametype[0])
+    {
+        DbgPrint("[codxe][IW5] nextmatch expects <map> <gametype>\n");
+        return;
+    }
+
+    strncpy_s(g_nextMap, sizeof(g_nextMap), mapName, _TRUNCATE);
+    strncpy_s(g_nextGametype, sizeof(g_nextGametype), gametype, _TRUNCATE);
+    g_nextState = 1;
+    g_nextFrames = 0;
+    DbgPrint("[codxe][IW5] nextmatch: %s %s\n", g_nextMap, g_nextGametype);
+}
+
+const char *NextMatch_Status()
+{
+    static char status[160];
+    static const char *names[] = {"",
+                                  "waiting for lobby",
+                                  "next: set map",
+                                  "SETTING MAP...",
+                                  "map set, next: match rules",
+                                  "SETTING MATCH RULES...",
+                                  "rules set, next: start",
+                                  "STARTING (START GAME)..."};
+    if (g_nextState <= 0 || g_nextState > 7)
+        return nullptr;
+
+    _snprintf_s(status, sizeof(status), _TRUNCATE, "^3Next match: %s %s - step %d: %s", g_nextMap, g_nextGametype,
+                g_nextState, names[g_nextState]);
+    return status;
+}
+
+// Each risky step is announced on screen one step BEFORE it runs. If the console
+// freezes, the photo of the last visible line shows which step it was.
+void NextMatch_Frame()
+{
+    if (g_nextState == 0)
+        return;
+
+    // Still in the match (or loading): wait
+    const dvar_t *inGame = Dvar_FindMalleableVar("cl_ingame");
+    if (inGame && inGame->current.enabled)
+    {
+        g_nextFrames = 0;
+        return;
+    }
+
+    g_nextFrames++;
+
+    switch (g_nextState)
+    {
+    case 1: // in the lobby, wait
+        if (g_nextFrames >= NEXTMATCH_WAIT_LOBBY)
+        {
+            g_nextState = 2;
+            g_nextFrames = 0;
+        }
+        break;
+
+    case 2: // announce
+    case 4:
+    case 6:
+        if (g_nextFrames >= NEXTMATCH_WAIT_STEP)
+        {
+            g_nextState++;
+            g_nextFrames = 0;
+        }
+        break;
+
+    case 3: // map (+ ui_gametype)
+        if (g_nextFrames >= 10)
+        {
+            Dvar_SetStringByName("ui_mapname", g_nextMap);
+            Dvar_SetStringByName("ui_gametype", g_nextGametype);
+            g_nextState = 4;
+            g_nextFrames = 0;
+        }
+        break;
+
+    case 5: // match rules: load the default rules of the new game type and apply them
+        if (g_nextFrames >= 10)
+        {
+            MatchRulesState *rules = MatchRules_Get();
+            if (rules && rules->usingMatchRules && rules->buffer)
+            {
+                if (MatchRules_LoadDefaults(rules->buffer, g_nextGametype))
+                    MatchRules_Commit(rules->buffer);
+            }
+            g_nextState = 6;
+            g_nextFrames = 0;
+        }
+        break;
+
+    case 7: // start, exactly like "START GAME" in the System Link menu (menu script StartServer)
+        if (g_nextFrames >= 10)
+        {
+            g_nextState = 0;
+            Dvar_SetStringByName("ui_mapname", g_nextMap);
+            Dvar_SetStringByName("ui_gametype", g_nextGametype);
+            Dvar_SetStringByName("g_gametype", g_nextGametype);
+            Cbuf_AddCall(0, UI_StartServer_Callback);
+        }
+        break;
+    }
+}
+
 Detour PlayerCmd_GetViewmodel_Detour;
 Detour Scr_GetFunction_Detour;
 
@@ -301,6 +444,12 @@ GSC::GSC()
 
     PlayerCmd_GetViewmodel_Detour = Detour(PlayerCmd_GetViewmodel, PlayerCmd_GetViewmodel_Hook);
     PlayerCmd_GetViewmodel_Detour.Install();
+
+    Cmd_AddCommandInternal("map", Cbuf_AddServerText_f, &SV_Map_f_VAR);
+    Cmd_AddServerCommandInternal("map", SV_Map_f, &SV_Map_f_VAR_SERVER);
+
+    Cmd_AddCommandInternal("nextmatch", Cbuf_AddServerText_f, &NextMatch_f_VAR);
+    Cmd_AddServerCommandInternal("nextmatch", NextMatch_f, &NextMatch_f_VAR_SERVER);
 }
 } // namespace mp
 } // namespace iw5

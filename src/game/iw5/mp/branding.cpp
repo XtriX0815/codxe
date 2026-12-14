@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "branding.h"
+#include "gsc.h"
 
 void DrawBranding(int localClientNum)
 {
@@ -13,6 +14,12 @@ void DrawBranding(int localClientNum)
 
     iw5::mp::UI_DrawText(placement, text, 64, iw5::mp::sharedUiInfo->assets.consoleFont, x, y, 0, 0, 0.2,
                          color_white_rgba, 0);
+
+    // Shows a pending "nextmatch" below the branding (test help)
+    const char *status = iw5::mp::NextMatch_Status();
+    if (status)
+        iw5::mp::UI_DrawText(placement, status, 96, iw5::mp::sharedUiInfo->assets.consoleFont, x, y + 30.0f, 0, 0,
+                             0.2, color_white_rgba, 0);
 }
 
 Detour UI_DrawBuildNumber_Detour;
@@ -21,6 +28,10 @@ void UI_DrawBuildNumber_Hook(iw5::mp::LocalClientNum_t localClientNum)
 {
     UI_DrawBuildNumber_Detour.GetOriginal<iw5::mp::UI_DrawBuildNumber_t>()(localClientNum);
     DrawBranding(localClientNum);
+
+    // Runs every UI frame, also in the System Link lobby
+    if (localClientNum == iw5::mp::LOCAL_CLIENT_0)
+        iw5::mp::NextMatch_Frame();
 }
 
 Branding::Branding()
