@@ -144,6 +144,21 @@ const char *Config::GetActiveMod()
     return active_mod;
 }
 
+bool Config::SetActiveMod(const char *name)
+{
+    if (!name)
+        name = "";
+
+    strncpy_s(active_mod, ARRAYSIZE(active_mod), name, _TRUNCATE);
+
+    char json[MAX_PATH + 64];
+    _snprintf_s(json, sizeof(json), _TRUNCATE, "{\n    \"active_mod\": \"%s\"\n}\n", active_mod);
+
+    const bool ok = filesystem::WriteFileToDisk(CONFIG_PATH, json, strlen(json)) != 0;
+    DbgPrint("[codxe][Config] Active mod set to '%s' (saved=%d)\n", active_mod, ok ? 1 : 0);
+    return ok;
+}
+
 std::string Config::ResolveModPath(const char *relativePath)
 {
     if (!relativePath || !*relativePath || !active_mod[0])

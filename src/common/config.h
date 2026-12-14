@@ -12,6 +12,8 @@ class Config : public Module
     static bool MountDataRoot(const char *path);
     static const char *GetDataRoot();
     static const char *GetActiveMod();
+    // Changes the active mod and saves it to codxe.json (empty name = no mod)
+    static bool SetActiveMod(const char *name);
     static std::string ResolveModPath(const char *relativePath);
     static std::string ResolveDataPath(const char *relativePath);
 

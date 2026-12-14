@@ -137,6 +137,20 @@ static auto Cbuf_AddCall = reinterpret_cast<void (*)(int localClientNum, void (*
 // What the menu script "StartServer" (System Link "START GAME") queues: starts ui_mapname
 static auto UI_StartServer_Callback = reinterpret_cast<void (*)(int localClientNum)>(0x822EE0C8);
 
+// Menus (TU24, found in the menu RAM dump)
+// Menu script command "open <menu>": (UiContext *dc, itemDef_s *item, const char **args)
+typedef void (*Script_Open_t)(void *dc, void *item, const char **args);
+static auto Script_Open = reinterpret_cast<Script_Open_t>(0x8230F700);
+// Reads the next token of a menu script and moves *p past it; returns 0 at the end
+static auto String_Parse = reinterpret_cast<int (*)(const char **p, char *out, int len)>(0x822FEBA8);
+
+// Localized text (asset type ASSET_TYPE_LOCALIZE_ENTRY), e.g. "MENU_STORE_CAPS" -> "Store"
+struct LocalizeEntry
+{
+    const char *value;
+    const char *name;
+};
+
 static auto SV_DropClient = reinterpret_cast<SV_DropClient_t>(0x822C66A8);
 
 } // namespace mp

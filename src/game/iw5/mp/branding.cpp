@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "branding.h"
 #include "gsc.h"
+#include "mods.h"
 
 void DrawBranding(int localClientNum)
 {
@@ -31,7 +32,10 @@ void UI_DrawBuildNumber_Hook(iw5::mp::LocalClientNum_t localClientNum)
 
     // Runs every UI frame, also in the System Link lobby
     if (localClientNum == iw5::mp::LOCAL_CLIENT_0)
+    {
         iw5::mp::NextMatch_Frame();
+        iw5::mp::ModSwitcher_Frame();
+    }
 }
 
 Branding::Branding()
