@@ -166,6 +166,21 @@ struct LocalizeEntry
     const char *name;
 };
 
+// Joining (System Link): party layer and server connect (TU24)
+// Host: handler of the party message "pa_joinrequest" (party, info, from, msg)
+typedef void (*Party_HandleJoinRequest_t)(void *party, void *info, netadr_t from, void *msg);
+static auto Party_HandleJoinRequest = reinterpret_cast<Party_HandleJoinRequest_t>(0x8219AD88);
+// Host: sends "pa_joinfailed" with a reason byte. 25/26/28-32 = "server is full" on the joining console
+typedef void (*Party_SendJoinFailed_t)(void *party, netadr_t from, int reason);
+static auto Party_SendJoinFailed = reinterpret_cast<Party_SendJoinFailed_t>(0x821986D8);
+// Party of the running game, number of its members, total slots of a session
+static auto Party_GetGameParty = reinterpret_cast<void *(*)()>(0x82186A30);
+static auto Party_GetMemberCount = reinterpret_cast<int (*)(void *party)>(0x82187E98);
+static auto Session_GetTotalSlots = reinterpret_cast<int (*)(void *session)>(0x823BB360);
+// Out-of-band text packet, e.g. "error\nEXE_SERVERISFULL" from SV_DirectConnect
+typedef void (*NET_OutOfBandPrint_t)(int sock, netadr_t adr, const char *data);
+static auto NET_OutOfBandPrint = reinterpret_cast<NET_OutOfBandPrint_t>(0x822A9AF0);
+
 static auto SV_DropClient = reinterpret_cast<SV_DropClient_t>(0x822C66A8);
 
 } // namespace mp
