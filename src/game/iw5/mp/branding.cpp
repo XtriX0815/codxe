@@ -3,6 +3,7 @@
 #include "gsc.h"
 #include "mods.h"
 #include "summary.h"
+#include "custom_maps.h"
 
 void DrawBranding(int localClientNum)
 {
@@ -40,6 +41,7 @@ void UI_DrawBuildNumber_Hook(iw5::mp::LocalClientNum_t localClientNum)
     {
         iw5::mp::NextMatch_Frame();
         iw5::mp::ModSwitcher_Frame();
+        iw5::mp::CustomMapsPlaceholder_Frame();
     }
 }
 

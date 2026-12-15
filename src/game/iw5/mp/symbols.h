@@ -180,6 +180,12 @@ static auto Session_GetTotalSlots = reinterpret_cast<int (*)(void *session)>(0x8
 // Out-of-band text packet, e.g. "error\nEXE_SERVERISFULL" from SV_DirectConnect
 typedef void (*NET_OutOfBandPrint_t)(int sock, netadr_t adr, const char *data);
 static auto NET_OutOfBandPrint = reinterpret_cast<NET_OutOfBandPrint_t>(0x822A9AF0);
+// Party message dispatcher: looks the message name (msg + 1) up in the table at 0x8201A6B8
+// ("pa_joinrequest", "pa_memberjoin", ...) and calls the handler. Returns 1 if handled.
+// a6/a7 carry the sender's netadr_t as two 64-bit register halves, so they must stay 64-bit.
+typedef int (*Party_DispatchMessage_t)(void *party, const char *msg, void *a5, unsigned __int64 a6, unsigned __int64 a7,
+                                       void *a8);
+static auto Party_DispatchMessage = reinterpret_cast<Party_DispatchMessage_t>(0x82198F40);
 
 static auto SV_DropClient = reinterpret_cast<SV_DropClient_t>(0x822C66A8);
 

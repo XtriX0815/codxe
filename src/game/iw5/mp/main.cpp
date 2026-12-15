@@ -11,6 +11,7 @@
 #include "summary.h"
 #include "image_loader.h"
 #include "join_control.h"
+#include "custom_maps.h"
 #include "common/script_files.h"
 
 namespace iw5
@@ -237,6 +238,7 @@ IW5_MP_Plugin::IW5_MP_Plugin()
     RegisterModule(new SummaryScreen());
     RegisterModule(new ImageLoader());
     RegisterModule(new JoinControl());
+    RegisterModule(new CustomMapsPlaceholder());
 
     DB_FindXAssetHeader_Detour = Detour(DB_FindXAssetHeader, DB_FindXAssetHeader_Hook);
     DB_FindXAssetHeader_Detour.Install();
